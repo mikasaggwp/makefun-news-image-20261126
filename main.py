@@ -1,43 +1,57 @@
 #!/usr/bin/env python3
-"""MakeFun news-image entry for mikasaggwp — Thursday 26 November 2026.
+"""Deliver the v8 news image to the MakeFun output directory.
 
-Copies the approved v8 world-news image (entry.png, a 1024x1024 PNG) into
-the grader's output directory, verifying its size first.
-Runs offline; two runs write the same bytes.
+The image itself is produced by a separate build step and ships in this
+repository as ``entry.png``. This script is only the delivery step: it
+loads the image, checks it against the competition's 1 MiB size cap, and
+writes a byte-for-byte copy into ``$MAKEFUN_OUTPUT_DIR`` (``/output`` when
+the variable is unset).
+
+Standard library only. No network access. Two runs write identical bytes.
 """
+
 import os
-import shutil
 import sys
 
-MAX_BYTES = 1_048_576
-ENTRY_NAME = "entry.png"
+SIZE_LIMIT = 1024 * 1024  # 1 MiB, the competition cap
+IMAGE_NAME = "entry.png"
 
 
-def entry_path():
-    """Absolute path of the entry image bundled next to this script."""
-    here = os.path.dirname(os.path.abspath(__file__))
-    return os.path.join(here, ENTRY_NAME)
+def script_folder():
+    """Folder containing this script, which is also where entry.png lives."""
+    return os.path.dirname(os.path.abspath(__file__))
 
 
-def checked_size(path):
-    """Size of the entry image, refusing anything over the 1 MiB limit."""
-    size = os.path.getsize(path)
-    if size > MAX_BYTES:
-        raise SystemExit(f"entry.png too large: {size} bytes")
-    return size
+def load_image(path):
+    """Read the entry image, rejecting it when it is over the size cap."""
+    with open(path, "rb") as source:
+        blob = source.read()
+    if len(blob) > SIZE_LIMIT:
+        raise SystemExit(
+            f"{IMAGE_NAME} is {len(blob)} bytes, over the 1 MiB limit"
+        )
+    return blob
+
+
+def destination_folder():
+    """Output directory from the environment, falling back to /output."""
+    return os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
+
+
+def save_copy(blob, target):
+    """Write the image bytes to the destination path."""
+    with open(target, "wb") as sink:
+        sink.write(blob)
 
 
 def main():
-    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
-    src = entry_path()
-    size = checked_size(src)
-    os.makedirs(out_dir, exist_ok=True)
-    dst = os.path.join(out_dir, ENTRY_NAME)
-    shutil.copyfile(src, dst)
-    written = os.path.getsize(dst)
-    if written != size:
-        raise SystemExit("output size mismatch")
-    print(f"wrote entry.png ({size} bytes) to {out_dir}")
+    image_path = os.path.join(script_folder(), IMAGE_NAME)
+    blob = load_image(image_path)
+    folder = destination_folder()
+    os.makedirs(folder, exist_ok=True)
+    target = os.path.join(folder, IMAGE_NAME)
+    save_copy(blob, target)
+    print(f"wrote {IMAGE_NAME} ({len(blob)} bytes) to {folder}")
     return 0
 
 
